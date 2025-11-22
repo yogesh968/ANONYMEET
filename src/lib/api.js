@@ -1,4 +1,10 @@
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+let API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+if (typeof window !== 'undefined' && !import.meta.env.VITE_BACKEND_URL) {
+  const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (!isLocal) {
+    API_BASE_URL = 'https://annony-1.onrender.com';
+  }
+}
 const AUTH_TOKEN_KEY = 'anonymeet_auth_token';
 
 export const setAuthToken = (token) => {

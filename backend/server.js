@@ -19,26 +19,48 @@ const server = http.createServer(app);
 // Get allowed origins from environment variable or use defaults
 const defaultOrigins = [
   'http://localhost:5173',
-  'https://annoymeet.vercel.app',
-  'https://annony-tau.vercel.app', // Current Vercel deployment
-  'http://localhost:4173' // Vite preview port
+  'http://localhost:4173', // Vite preview port
+  'https://annoymeet.vercel.app'
 ];
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
   : defaultOrigins;
 
-// Add Render frontend URL if it exists (but not the backend URL itself)
+// Add Render frontend URL if explicitly provided
 if (process.env.FRONTEND_URL) {
-  allowedOrigins.push(process.env.FRONTEND_URL);
+  allowedOrigins.push(process.env.FRONTEND_URL.trim());
 }
-// RENDER_EXTERNAL_URL is the backend's own URL, so we don't add it to CORS
 
-console.log('🌐 Allowed CORS origins:', allowedOrigins);
+// Pattern-based allowlist to support dynamic deploys without manual updates
+const originPatterns = [
+  /\.vercel\.app$/,
+  /\.onrender\.com$/,
+  /^localhost$/
+];
+
+const isOriginAllowed = (origin) => {
+  if (!origin) return true; // Non-browser clients (curl, health checks)
+  try {
+    const { protocol, hostname } = new URL(origin);
+    if (!['http:', 'https:'].includes(protocol)) return false;
+    if (allowedOrigins.includes(origin)) return true;
+    return originPatterns.some((re) => re.test(hostname));
+  } catch (_) {
+    return false;
+  }
+};
+
+console.log('🌐 Allowed CORS origins (explicit):', allowedOrigins);
 
 const io = socketIo(server, {
   cors: {
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) {
+        return callback(null, true);
+      }
+      callback(new Error(`Not allowed by CORS: ${origin || 'unknown origin'}`));
+    },
     methods: ['GET', 'POST'],
     credentials: true,
   },
@@ -46,7 +68,12 @@ const io = socketIo(server, {
 
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) {
+        return callback(null, true);
+      }
+      callback(new Error(`Not allowed by CORS: ${origin || 'unknown origin'}`));
+    },
     credentials: true,
   })
 );

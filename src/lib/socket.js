@@ -11,7 +11,13 @@ class SocketService {
     if (this.socket?.connected) return this.socket;
 
     // Resolve the backend URL - use same as API client
-    const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+    let BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+    if (typeof window !== 'undefined' && !import.meta.env.VITE_BACKEND_URL) {
+      const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      if (!isLocal) {
+        BACKEND_URL = 'https://annony-1.onrender.com';
+      }
+    }
     console.log('🛰️ Connecting to Socket.IO backend at:', BACKEND_URL);
 
     // Create socket connection
